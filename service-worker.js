@@ -7,12 +7,13 @@
 // versione qui sotto (es. "chirone-v1" -> "chirone-v71"). Questo forza il
 // service worker a scaricare di nuovo il file e a sostituire la copia
 // offline salvata sul dispositivo dell'utente.
-const CACHE_VERSION = "chirone-v71";
+const CACHE_VERSION = "chirone-v72";
 
 const PRECACHE_URLS = [
   "./",
   "./index.html",
   "./manifest.json",
+  "./favicon.ico",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/icon-192-maskable.png",
@@ -35,7 +36,10 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== CACHE_VERSION)
+          // Solo le cache di Chirone: lo stesso indirizzo (igulla75.github.io)
+          // ospita altre app (es. Il Metodo della Domanda) con le loro cache,
+          // che non vanno toccate.
+          .filter((key) => key.startsWith("chirone-") && key !== CACHE_VERSION)
           .map((key) => caches.delete(key))
       )
     )
