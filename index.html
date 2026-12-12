@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chirone">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-<link rel="icon" type="image/x-icon" href="icons/favicon.ico">
+<link rel="icon" type="image/x-icon" href="favicon.ico">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <!-- Font di sistema — nessuna dipendenza da internet, per garantire funzionamento offline completo -->
 <style>
@@ -1471,7 +1471,13 @@ function copiaTestoRobusto(testo, bottone){
     fallbackConTextarea();
   }
 }
-function showView(name){
+function showView(name, daCronologia){
+  // Tasto «indietro»: ogni cambio di sezione entra nella cronologia del browser
+  // (senza cambiare l'indirizzo), così «indietro» torna alla sezione precedente.
+  const attuale = document.querySelector('.view.visible');
+  if(!daCronologia && attuale && attuale.id !== 'view-'+name){
+    try{ history.pushState({chironeView:name}, ''); }catch(e){}
+  }
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('visible'));
   document.getElementById('view-'+name).classList.add('visible');
   document.querySelectorAll('nav.top-nav button[data-nav]').forEach(b=>b.classList.toggle('active', b.dataset.nav===name));
@@ -1484,6 +1490,11 @@ function showView(name){
 }
 document.querySelectorAll('[data-nav]').forEach(el=>{
   el.addEventListener('click', ()=> showView(el.dataset.nav));
+});
+try{ history.replaceState({chironeView:'home'}, ''); }catch(e){}
+window.addEventListener('popstate', (e)=>{
+  const v = e.state && e.state.chironeView;
+  if(v && document.getElementById('view-'+v)) showView(v, true);
 });
 
 /* ---- menu verticale a scorrimento (mobile-friendly) ---- */
@@ -6563,6 +6574,9 @@ const OFFLINE_GRUPPI = [
   const norm=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
   const strip=h=>String(h||'').replace(/<[^>]*>/g,' ').replace(/&[a-z]+;/g,' ').replace(/\s+/g,' ').trim();
   let IDX=null;
+  // Testo leggibile da una scheda: solo i valori, senza nomi dei campi né parentesi.
+  const flat=o=>typeof o==='string'?o:Array.isArray(o)?o.map(flat).join(' '):(o&&typeof o==='object')?Object.values(o).map(flat).join(' '):'';
+  const senza=(o,campi)=>flat(Object.keys(o).filter(k=>!campi.includes(k)).map(k=>o[k]));
   function build(){
     const I=[];
     const add=(view,sez,title,text,open)=>I.push({view,sez,title:strip(title),text:strip(text),nt:norm(strip(title)),nx:norm(strip(title)+' '+strip(text)),open});
@@ -6571,11 +6585,11 @@ const OFFLINE_GRUPPI = [
     try{ LEZIONI_VITAPRATICA.forEach(l=>add('vitapratica','Vita pratica',l.titolo,l.corpo)); }catch(e){}
     try{ LEZIONI_REPUBBLICA.forEach(l=>add('repubblica','La Repubblica Italiana',l.titolo,l.corpo)); }catch(e){}
     try{ COMESONOFATTE_DATI.forEach(c=>c.voci.forEach(v=>add('comesonofatte','Come sono fatte le cose · '+c.categoria,v.q,v.r))); }catch(e){}
-    try{ TECNICHE.forEach(t=>add('metodi','Metodi di studio',t.nome,JSON.stringify(t))); }catch(e){}
-    try{ PREPARAZIONE_DATI.forEach(c=>c.voci.forEach(v=>add('preparazione','Prepararsi alle verifiche',v.titolo,JSON.stringify(v)))); }catch(e){}
+    try{ TECNICHE.forEach(t=>add('metodi','Metodi di studio',t.nome,senza(t,['icon','nome','livello','evidenza_tipo','scuole']))); }catch(e){}
+    try{ PREPARAZIONE_DATI.forEach(c=>c.voci.forEach(v=>add('preparazione','Prepararsi alle verifiche',v.titolo,senza(v,['titolo'])))); }catch(e){}
     try{ (window.__INTERRO||[]).forEach(d=>add('strumenti','Interrogazioni · '+d.materia,d.nome,d.domande.map(q=>q.domanda+' '+q.risposta).join(' '))); }catch(e){}
     try{ const F=window.__FORM||{}; Object.keys(F).forEach(m=>F[m].forEach(a=>add('formulari','Formulari · '+m,a.argomento,(a.formule||[]).map(f=>(f.nome||'')+' '+(f.formula||'')).join(' ')))); }catch(e){}
-    try{ ATLANTE.forEach(e=>add('atlante','Atlante dei blocchi',e.title,JSON.stringify(e))); }catch(e){}
+    try{ ATLANTE.forEach(e=>add('atlante','Atlante dei blocchi',e.title,senza(e,['title']))); }catch(e){}
     try{ Object.keys(MATERIE).forEach(n=>{ const m=MATERIE[n]; if(m&&m.ready) add('materie','Percorsi diagnostici',n,Object.values(m.tree.outcomes).map(o=>(o.title||'')+' '+(o.body||'')).join(' '),()=>{try{openSubject(n);}catch(e){}}); }); }catch(e){}
     try{ ALLENAMENTO_ARGOMENTI.forEach(a=>add('allenamento','Allenamento · '+a.livello+' · '+a.materia,a.nome,a.materia)); }catch(e){}
     document.querySelectorAll('nav.top-nav button[data-nav]').forEach(b=>{ if(b.dataset.nav!=='ricerca') add(b.dataset.nav,'Sezione dell\'app',b.textContent,''); });
@@ -6622,7 +6636,7 @@ const OFFLINE_GRUPPI = [
     const all=window.chironeSearch(q);
     if(!all.length){ box.innerHTML='<p style="color:var(--ink-soft)">Nessun risultato. Prova con una parola più corta o diversa.</p>'; return; }
     const res=all.slice(0,40);
-    box.innerHTML='<p style="color:var(--ink-soft); font-size:0.9rem;">'+all.length+' risultati'+(all.length>40?' (mostro i primi 40)':'')+'</p>'+
+    box.innerHTML='<p style="color:var(--ink-soft); font-size:0.9rem;">'+all.length+(all.length===1?' risultato':' risultati')+(all.length>40?' (mostro i primi 40)':'')+'</p>'+
       res.map((it,i)=>'<button class="ricerca-item" data-i="'+i+'" style="display:block; width:100%; text-align:left; background:var(--paper-dim); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:8px; cursor:pointer; font-family:inherit; color:var(--ink);"><span style="display:block; font-size:0.75rem; color:var(--gold); font-weight:700; text-transform:uppercase; letter-spacing:0.05em;">'+esc(it.sez)+'</span><strong style="display:block; margin:2px 0;">'+esc(it.title)+'</strong><span style="display:block; font-size:0.85rem; color:var(--ink-soft);">'+esc(snippet(it,words))+'</span></button>').join('');
     box.querySelectorAll('.ricerca-item').forEach(b=>b.addEventListener('click',()=>openItem(res[+b.dataset.i])));
   }
@@ -12477,9 +12491,13 @@ renderAtlante();
   let studyIndex = 0;
   let flipped = false;
 
-  function todayISO(){ return new Date().toISOString().slice(0,10); }
+  // Date nel fuso orario del dispositivo (non in UTC): «oggi» cambia a mezzanotte locale
+  // e l'aggiunta di giorni non sbaglia ai cambi dell'ora legale.
+  function isoLocale(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+  function todayISO(){ return isoLocale(new Date()); }
   function addDays(iso, days){
-    const d = new Date(iso); d.setDate(d.getDate()+days); return d.toISOString().slice(0,10);
+    const p = String(iso).split('-').map(Number);
+    return isoLocale(new Date(p[0], p[1]-1, p[2]+days));
   }
   function load(){
     try{
@@ -13048,7 +13066,7 @@ renderAtlante();
   const myMapsRead=()=>{ try{ const x=JSON.parse(localStorage.getItem(MYMAPS_KEY)||'[]'); return Array.isArray(x)?x:[]; }catch(e){ return null; } };
   const myMapsWrite=(a)=>{ try{ localStorage.setItem(MYMAPS_KEY,JSON.stringify(a)); return true; }catch(e){ return false; } };
   const escH=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  function snapshot(nome){ return {nome, data:new Date().toISOString().slice(0,10), w:CANVAS_W, h:CANVAS_H, nodes:nodes.map(n=>({id:n.id,x:n.x,y:n.y,text:n.text,icon:n.icon||''})), links:links.map(l=>({from:l.from,to:l.to,label:l.label||''}))}; }
+  function snapshot(nome){ return {nome, data:(d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))(new Date()), w:CANVAS_W, h:CANVAS_H, nodes:nodes.map(n=>({id:n.id,x:n.x,y:n.y,text:n.text,icon:n.icon||''})), links:links.map(l=>({from:l.from,to:l.to,label:l.label||''}))}; }
   function applySnapshot(m){
     nodes=(m.nodes||[]).map(n=>({id:n.id,x:n.x,y:n.y,text:n.text,icon:n.icon||undefined}));
     links=(m.links||[]).map(l=>Array.isArray(l)?{from:l[0],to:l[1],label:l[2]||''}:{from:l.from,to:l.to,label:l.label||''});
