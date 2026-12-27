@@ -7,7 +7,11 @@
 // versione qui sotto (es. "chirone-v1" -> "chirone-v71"). Questo forza il
 // service worker a scaricare di nuovo il file e a sostituire la copia
 // offline salvata sul dispositivo dell'utente.
-const CACHE_VERSION = "chirone-v72";
+const CACHE_VERSION = "chirone-v120";
+// Le lezioni (cartella lezioni/) e i contenuti delle sezioni (cartella dati/) li salva la pagina stessa in una cache a parte,
+// "chirone-lezioni", che NON va cancellata agli aggiornamenti: i nomi dei file
+// cambiano quando cambia il contenuto, e la pagina toglie da sola quelli vecchi.
+const CACHE_LEZIONI = "chirone-lezioni";
 
 const PRECACHE_URLS = [
   "./",
@@ -39,7 +43,7 @@ self.addEventListener("activate", (event) => {
           // Solo le cache di Chirone: lo stesso indirizzo (igulla75.github.io)
           // ospita altre app (es. Il Metodo della Domanda) con le loro cache,
           // che non vanno toccate.
-          .filter((key) => key.startsWith("chirone-") && key !== CACHE_VERSION)
+          .filter((key) => key.startsWith("chirone-") && key !== CACHE_VERSION && key !== CACHE_LEZIONI)
           .map((key) => caches.delete(key))
       )
     )
@@ -52,6 +56,9 @@ self.addEventListener("activate", (event) => {
 // nella cache e come aggiornamento silenzioso in background.
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  // i pacchetti delle lezioni e delle sezioni li gestisce la pagina (cache "chirone-lezioni")
+  const percorso = new URL(event.request.url).pathname;
+  if (percorso.indexOf("/lezioni/") >= 0 || percorso.indexOf("/dati/") >= 0) return;
 
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
