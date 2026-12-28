@@ -1821,7 +1821,7 @@
 </section>
 
 </main>
-<footer>Chirone — di Ilaria Gullà e Claude (intelligenza artificiale di Anthropic) · versione del 26 dicembre 2026. Le fonti citate sono verificate al momento della stesura; verificare periodicamente eventuali aggiornamenti.</footer>
+<footer>Chirone — di Ilaria Gullà e Claude (intelligenza artificiale di Anthropic) · versione del 28 dicembre 2026. Le fonti citate sono verificate al momento della stesura; verificare periodicamente eventuali aggiornamenti.</footer>
 
 <script id="chirone-caricatore">
 /* Chirone v118-v119: le lezioni spiegate sono divise in pacchetti (uno per scuola e materia).
@@ -1848,7 +1848,12 @@
   window.chironePacchetto = applica;
   function url(id){ return CARTELLA + MANIFESTO[id][0]; }
   function idsDi(lezioni){ var out = []; (lezioni || []).forEach(function(l){ if (l && l.pk && out.indexOf(l.pk) < 0) out.push(l.pk); }); return out; }
-  function rete(u){ return fetch(u).then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r; }); }
+  /* v121: i pacchetti possono stare nella loro cartella oppure accanto a index.html (caricamento su GitHub senza cartelle) */
+  function prova(u){ return fetch(u).then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r; }); }
+  function rete(u){
+    var piatto = u.split('/').pop(), a = window.CHIRONE_CARTELLE ? u : piatto, b = a === u ? piatto : u;
+    return prova(a).catch(function(){ return prova(b).then(function(r){ window.CHIRONE_CARTELLE = (b === u); return r; }); });
+  }
   /* il pacchetto si prende dalla copia salvata; se non c'è, da internet, e lo si salva */
   function testo(u){
     if (!('caches' in window)) return rete(u).then(function(r){ return r.text(); });
@@ -1865,7 +1870,13 @@
     return new Promise(function(ok, no){
       var s = document.createElement('script'); s.src = url(id); s.async = true;
       s.onload = function(){ s.remove(); caricati[id] ? ok() : no(new Error('pacchetto vuoto')); };
-      s.onerror = function(){ s.remove(); no(new Error('non scaricato')); };
+      s.onerror = function(){
+        s.remove();
+        var p = document.createElement('script'); p.src = url(id).split('/').pop(); p.async = true;
+        p.onload = function(){ p.remove(); caricati[id] ? ok() : no(new Error('pacchetto vuoto')); };
+        p.onerror = function(){ p.remove(); no(new Error('non scaricato')); };
+        document.head.appendChild(p);
+      };
       document.head.appendChild(s);
     });
   }
@@ -2039,7 +2050,12 @@
     (collegati[id] = collegati[id] || []).push(f);
   };
   function url(id){ return CARTELLA + DATI[id][0]; }
-  function rete(u){ return fetch(u).then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r; }); }
+  /* v121: i pacchetti possono stare nella loro cartella oppure accanto a index.html (caricamento su GitHub senza cartelle) */
+  function prova(u){ return fetch(u).then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r; }); }
+  function rete(u){
+    var piatto = u.split('/').pop(), a = window.CHIRONE_CARTELLE ? u : piatto, b = a === u ? piatto : u;
+    return prova(a).catch(function(){ return prova(b).then(function(r){ window.CHIRONE_CARTELLE = (b === u); return r; }); });
+  }
   function testo(u){
     if (!('caches' in window)) return rete(u).then(function(r){ return r.text(); });
     return caches.open(CACHE).then(function(c){
@@ -2054,7 +2070,13 @@
     return new Promise(function(ok, no){
       var s = document.createElement('script'); s.src = url(id); s.async = true;
       s.onload = function(){ s.remove(); arrivati[id] ? ok() : no(new Error('pacchetto vuoto')); };
-      s.onerror = function(){ s.remove(); no(new Error('non scaricato')); };
+      s.onerror = function(){
+        s.remove();
+        var p = document.createElement('script'); p.src = url(id).split('/').pop(); p.async = true;
+        p.onload = function(){ p.remove(); arrivati[id] ? ok() : no(new Error('pacchetto vuoto')); };
+        p.onerror = function(){ p.remove(); no(new Error('non scaricato')); };
+        document.head.appendChild(p);
+      };
       document.head.appendChild(s);
     });
   }
