@@ -7,7 +7,7 @@
 // versione qui sotto (es. "chirone-v1" -> "chirone-v71"). Questo forza il
 // service worker a scaricare di nuovo il file e a sostituire la copia
 // offline salvata sul dispositivo dell'utente.
-const CACHE_VERSION = "chirone-v120";
+const CACHE_VERSION = "chirone-v122";
 // Le lezioni (cartella lezioni/) e i contenuti delle sezioni (cartella dati/) li salva la pagina stessa in una cache a parte,
 // "chirone-lezioni", che NON va cancellata agli aggiornamenti: i nomi dei file
 // cambiano quando cambia il contenuto, e la pagina toglie da sola quelli vecchi.
@@ -28,7 +28,7 @@ const PRECACHE_URLS = [
 // Installazione: scarica e salva tutti i file necessari per l'uso offline.
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_VERSION).then((cache) => cache.addAll(PRECACHE_URLS))
+    caches.open(CACHE_VERSION).then((cache) => cache.addAll(PRECACHE_URLS.map((u) => new Request(u, { cache: "reload" }))))
   );
   self.skipWaiting();
 });
@@ -58,7 +58,7 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   // i pacchetti delle lezioni e delle sezioni li gestisce la pagina (cache "chirone-lezioni")
   const percorso = new URL(event.request.url).pathname;
-  if (percorso.indexOf("/lezioni/") >= 0 || percorso.indexOf("/dati/") >= 0) return;
+  if (percorso.indexOf("/lezioni/") >= 0 || percorso.indexOf("/dati/") >= 0 || /\.[0-9a-f]{8}\.js$/.test(percorso)) return;
 
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
